@@ -2,6 +2,7 @@ import {
   signInWithEmailAndPassword,
   signOut,
   onAuthStateChanged,
+  sendEmailVerification,
   User
 } from 'firebase/auth';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
@@ -9,6 +10,30 @@ import { auth, db, isFirebaseConfigured } from './config';
 import { AdminProfile, AdminRole } from '../types/bakery';
 
 const LOCAL_STORAGE_DEMO_USER_KEY = 'unusual_demo_admin_user';
+
+export class EmailNotVerifiedError extends Error {
+  email: string;
+  constructor(email: string) {
+    super(`The email ${email} has not been verified yet. Please click the verification link sent to your inbox before accessing the admin portal.`);
+    this.name = 'EmailNotVerifiedError';
+    this.email = email;
+  }
+}
+
+/**
+ * Sends a Firebase email verification link to sgtoxic28@gmail.com
+ * by validating credentials with Firebase Authentication.
+ */
+export async function sendOwnerVerificationEmail(email: string, pass: string): Promise<void> {
+  if (!isFirebaseConfigured() || !auth) {
+    throw new Error('Firebase is not yet configured.');
+  }
+
+  // Authenticate first so only the authorized password holder can trigger verification
+  const cred = await signInWithEmailAndPassword(auth, email, pass);
+  await sendEmailVerification(cred.user);
+  await signOut(auth);
+}
 
 /**
  * Sign in using Firebase Authentication or Setup Mode simulation.
@@ -19,6 +44,12 @@ export async function signInAdmin(email: string, pass: string): Promise<AdminPro
     const cred = await signInWithEmailAndPassword(auth, email, pass);
     const user = cred.user;
     const cleanEmail = (user.email || email).toLowerCase().trim();
+
+    // Check email verification status for the primary owner
+    if (cleanEmail === 'sgtoxic28@gmail.com' && !user.emailVerified) {
+      await signOut(auth);
+      throw new EmailNotVerifiedError(cleanEmail);
+    }
 
     // Fetch authorized role from Firestore 'admin_users' collection
     const userDocRef = doc(db, 'admin_users', user.uid);

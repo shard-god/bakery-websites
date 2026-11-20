@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { signInAdmin } from '../firebase/authService';
+import { signInAdmin, sendOwnerVerificationEmail, EmailNotVerifiedError } from '../firebase/authService';
 import { isFirebaseConfigured } from '../firebase/config';
 import { AdminProfile } from '../types/bakery';
-import { Lock, Mail, Key, AlertCircle, ArrowLeft, ShieldCheck } from 'lucide-react';
+import { Lock, Mail, Key, AlertCircle, ArrowLeft, ShieldCheck, Send, CheckCircle2 } from 'lucide-react';
 
 interface AdminLoginProps {
   onLoginSuccess: (profile: AdminProfile) => void;
@@ -13,6 +13,9 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onLoginSuccess, onBackTo
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [isUnverified, setIsUnverified] = useState(false);
+  const [sendingVerification, setSendingVerification] = useState(false);
+  const [verificationSuccess, setVerificationSuccess] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   const isConfigured = isFirebaseConfigured();
@@ -20,6 +23,8 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onLoginSuccess, onBackTo
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setIsUnverified(false);
+    setVerificationSuccess(null);
     setLoading(true);
 
     try {
@@ -27,14 +32,37 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onLoginSuccess, onBackTo
       onLoginSuccess(profile);
     } catch (err: any) {
       console.error('Login error:', err);
-      setError(err.message || 'Invalid email or password. Please try again.');
+      if (err instanceof EmailNotVerifiedError || err.name === 'EmailNotVerifiedError') {
+        setIsUnverified(true);
+        setError(err.message);
+      } else {
+        setError(err.message || 'Invalid email or password. Please try again.');
+      }
     } finally {
       setLoading(false);
     }
   };
 
+  const handleSendVerificationEmail = async () => {
+    if (!email || !password) {
+      setError('Please enter your email and password above to verify identity and dispatch the link.');
+      return;
+    }
+
+    try {
+      setSendingVerification(true);
+      setError(null);
+      await sendOwnerVerificationEmail(email, password);
+      setVerificationSuccess(`Verification link successfully dispatched to ${email}! Please check your inbox (and spam folder), click the link, and then log in.`);
+    } catch (err: any) {
+      setError(`Failed to send verification email: ${err.message || 'Check password and credentials.'}`);
+    } finally {
+      setSendingVerification(false);
+    }
+  };
+
   const handleQuickDemoLogin = (role: 'owner' | 'assistant') => {
-    setEmail(role === 'owner' ? 'owner@unusualdesserts.com' : 'assistant@unusualdesserts.com');
+    setEmail(role === 'owner' ? 'sgtoxic28@gmail.com' : 'assistant@unusualdesserts.com');
     setPassword('demo-password-123');
   };
 
@@ -84,14 +112,14 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onLoginSuccess, onBackTo
                 onClick={() => handleQuickDemoLogin('owner')}
                 className="px-2.5 py-1 bg-amber-200/70 hover:bg-amber-300 text-amber-900 rounded-lg text-[10px] font-semibold transition-colors"
               >
-                Fill Owner Demo
+                Fill Owner (sgtoxic28@gmail.com)
               </button>
               <button
                 type="button"
                 onClick={() => handleQuickDemoLogin('assistant')}
                 className="px-2.5 py-1 bg-amber-200/70 hover:bg-amber-300 text-amber-900 rounded-lg text-[10px] font-semibold transition-colors"
               >
-                Fill Assistant Demo
+                Fill Assistant (Sister)
               </button>
             </div>
           </div>
@@ -101,7 +129,28 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onLoginSuccess, onBackTo
         {error && (
           <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-800 flex items-start space-x-2">
             <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
-            <span>{error}</span>
+            <div className="space-y-1">
+              <p>{error}</p>
+              {isUnverified && (
+                <button
+                  type="button"
+                  onClick={handleSendVerificationEmail}
+                  disabled={sendingVerification}
+                  className="mt-2 inline-flex items-center space-x-1.5 px-3 py-1.5 bg-red-800 text-white hover:bg-red-900 rounded-lg text-xs font-semibold uppercase tracking-wider transition-colors disabled:opacity-50"
+                >
+                  <Send className="w-3 h-3" />
+                  <span>{sendingVerification ? 'Dispatching Link...' : 'Send Verification Email to ' + email}</span>
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Verification Success Feedback */}
+        {verificationSuccess && (
+          <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-start space-x-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+            <span>{verificationSuccess}</span>
           </div>
         )}
 
