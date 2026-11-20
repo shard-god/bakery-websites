@@ -12,16 +12,26 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // Check if user is the designated primary owner by verified email token
+    function isPrimaryOwner() {
+      return isAuthenticated() &&
+        request.auth.token.email == 'sgtoxic28@gmail.com';
+    }
+
     // Check if user exists in the admin_users collection
     function isAdmin() {
-      return isAuthenticated() &&
-        exists(/databases/$(database)/documents/admin_users/$(request.auth.uid));
+      return isPrimaryOwner() || (
+        isAuthenticated() &&
+        exists(/databases/$(database)/documents/admin_users/$(request.auth.uid))
+      );
     }
 
     // Check if user has the 'owner' role
     function isOwner() {
-      return isAdmin() &&
-        get(/databases/$(database)/documents/admin_users/$(request.auth.uid)).data.role == 'owner';
+      return isPrimaryOwner() || (
+        isAdmin() &&
+        get(/databases/$(database)/documents/admin_users/$(request.auth.uid)).data.role == 'owner'
+      );
     }
 
     // =========================================================================
@@ -31,8 +41,9 @@ service cloud.firestore {
     match /admin_users/{userId} {
       // Admin can read their own profile to verify their role
       allow read: if isAuthenticated() && (request.auth.uid == userId || isAdmin());
-      // Only the owner can provision or update admin users
-      allow create, update, delete: if isOwner();
+      // Only the primary owner or an existing owner can provision admin users
+      allow create, update: if isPrimaryOwner() || isOwner();
+      allow delete: if isOwner();
     }
 
     // =========================================================================

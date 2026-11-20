@@ -4,7 +4,7 @@ import {
   onAuthStateChanged,
   User
 } from 'firebase/auth';
-import { doc, getDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { auth, db, isFirebaseConfigured } from './config';
 import { AdminProfile, AdminRole } from '../types/bakery';
 
@@ -18,14 +18,27 @@ export async function signInAdmin(email: string, pass: string): Promise<AdminPro
   if (isFirebaseConfigured() && auth && db) {
     const cred = await signInWithEmailAndPassword(auth, email, pass);
     const user = cred.user;
+    const cleanEmail = (user.email || email).toLowerCase().trim();
 
     // Fetch authorized role from Firestore 'admin_users' collection
     const userDocRef = doc(db, 'admin_users', user.uid);
-    const userDoc = await getDoc(userDocRef);
+    let userDoc = await getDoc(userDocRef);
+
+    // Bootstrap initial owner profile for sgtoxic28@gmail.com if not yet written
+    if (!userDoc.exists() && cleanEmail === 'sgtoxic28@gmail.com') {
+      const initialProfile = {
+        email: cleanEmail,
+        role: 'owner' as AdminRole,
+        displayName: 'Bakery Owner',
+        createdAt: new Date().toISOString()
+      };
+      await setDoc(userDocRef, initialProfile, { merge: true });
+      userDoc = await getDoc(userDocRef);
+    }
 
     if (!userDoc.exists()) {
       await signOut(auth);
-      throw new Error('Access Denied: This account is not provisioned as an authorized bakery admin.');
+      throw new Error('Access Denied: This account is not provisioned as an authorized bakery admin in Firestore.');
     }
 
     const data = userDoc.data();
@@ -41,22 +54,22 @@ export async function signInAdmin(email: string, pass: string): Promise<AdminPro
   // Setup / Demonstration Mode fallback
   // Allows testing the admin portal immediately before setting up Firebase credentials
   const cleanEmail = email.toLowerCase().trim();
-  if (cleanEmail.includes('owner') || cleanEmail.includes('admin')) {
+  if (cleanEmail === 'sgtoxic28@gmail.com' || cleanEmail.includes('owner') || cleanEmail.includes('admin')) {
     const profile: AdminProfile = {
-      uid: 'demo-owner-uid',
+      uid: 'owner-sgtoxic28-uid',
       email: cleanEmail,
       role: 'owner',
-      displayName: 'Bakery Owner (Demo)',
+      displayName: 'Bakery Owner (sgtoxic28)',
       createdAt: new Date().toISOString()
     };
     localStorage.setItem(LOCAL_STORAGE_DEMO_USER_KEY, JSON.stringify(profile));
     return profile;
-  } else if (cleanEmail.includes('assistant') || cleanEmail.includes('staff')) {
+  } else if (cleanEmail.includes('assistant') || cleanEmail.includes('sister') || cleanEmail.includes('staff')) {
     const profile: AdminProfile = {
-      uid: 'demo-assistant-uid',
+      uid: 'assistant-sister-uid',
       email: cleanEmail,
       role: 'assistant',
-      displayName: 'Bakery Assistant (Demo)',
+      displayName: 'Bakery Assistant',
       createdAt: new Date().toISOString()
     };
     localStorage.setItem(LOCAL_STORAGE_DEMO_USER_KEY, JSON.stringify(profile));
