@@ -1,0 +1,140 @@
+import {
+  signInWithEmailAndPassword,
+  signOut,
+  onAuthStateChanged,
+  User
+} from 'firebase/auth';
+import { doc, getDoc } from 'firebase/firestore';
+import { auth, db, isFirebaseConfigured } from './config';
+import { AdminProfile, AdminRole } from '../types/bakery';
+
+const LOCAL_STORAGE_DEMO_USER_KEY = 'unusual_demo_admin_user';
+
+/**
+ * Sign in using Firebase Authentication or Setup Mode simulation.
+ */
+export async function signInAdmin(email: string, pass: string): Promise<AdminProfile> {
+  // If Firebase is configured, authenticate against real Firebase Auth
+  if (isFirebaseConfigured() && auth && db) {
+    const cred = await signInWithEmailAndPassword(auth, email, pass);
+    const user = cred.user;
+
+    // Fetch authorized role from Firestore 'admin_users' collection
+    const userDocRef = doc(db, 'admin_users', user.uid);
+    const userDoc = await getDoc(userDocRef);
+
+    if (!userDoc.exists()) {
+      await signOut(auth);
+      throw new Error('Access Denied: This account is not provisioned as an authorized bakery admin.');
+    }
+
+    const data = userDoc.data();
+    return {
+      uid: user.uid,
+      email: user.email || email,
+      role: (data.role as AdminRole) || 'assistant',
+      displayName: data.displayName || (data.role === 'owner' ? 'Bakery Owner' : 'Assistant Baker'),
+      createdAt: data.createdAt,
+    };
+  }
+
+  // Setup / Demonstration Mode fallback
+  // Allows testing the admin portal immediately before setting up Firebase credentials
+  const cleanEmail = email.toLowerCase().trim();
+  if (cleanEmail.includes('owner') || cleanEmail.includes('admin')) {
+    const profile: AdminProfile = {
+      uid: 'demo-owner-uid',
+      email: cleanEmail,
+      role: 'owner',
+      displayName: 'Bakery Owner (Demo)',
+      createdAt: new Date().toISOString()
+    };
+    localStorage.setItem(LOCAL_STORAGE_DEMO_USER_KEY, JSON.stringify(profile));
+    return profile;
+  } else if (cleanEmail.includes('assistant') || cleanEmail.includes('staff')) {
+    const profile: AdminProfile = {
+      uid: 'demo-assistant-uid',
+      email: cleanEmail,
+      role: 'assistant',
+      displayName: 'Bakery Assistant (Demo)',
+      createdAt: new Date().toISOString()
+    };
+    localStorage.setItem(LOCAL_STORAGE_DEMO_USER_KEY, JSON.stringify(profile));
+    return profile;
+  } else {
+    // Default demo owner
+    const profile: AdminProfile = {
+      uid: 'demo-owner-uid',
+      email: email,
+      role: 'owner',
+      displayName: 'Bakery Owner (Demo)',
+      createdAt: new Date().toISOString()
+    };
+    localStorage.setItem(LOCAL_STORAGE_DEMO_USER_KEY, JSON.stringify(profile));
+    return profile;
+  }
+}
+
+/**
+ * Sign out the current admin user.
+ */
+export async function signOutAdmin(): Promise<void> {
+  if (isFirebaseConfigured() && auth) {
+    await signOut(auth);
+  }
+  localStorage.removeItem(LOCAL_STORAGE_DEMO_USER_KEY);
+}
+
+/**
+ * Listens for authentication state changes and retrieves the admin profile.
+ */
+export function subscribeAdminAuth(callback: (profile: AdminProfile | null) => void): () => void {
+  if (isFirebaseConfigured() && auth && db) {
+    return onAuthStateChanged(auth, async (user: User | null) => {
+      if (!user) {
+        callback(null);
+        return;
+      }
+
+      try {
+        if (!db) {
+          callback(null);
+          return;
+        }
+        const userDocRef = doc(db, 'admin_users', user.uid);
+        const userDoc = await getDoc(userDocRef);
+
+        if (userDoc.exists()) {
+          const data = userDoc.data();
+          callback({
+            uid: user.uid,
+            email: user.email || '',
+            role: (data.role as AdminRole) || 'assistant',
+            displayName: data.displayName || (data.role === 'owner' ? 'Bakery Owner' : 'Assistant Baker'),
+            createdAt: data.createdAt,
+          });
+        } else {
+          callback(null);
+        }
+      } catch (err) {
+        console.error('Failed to retrieve admin profile:', err);
+        callback(null);
+      }
+    });
+  }
+
+  // Setup / Demo Mode: Read from localStorage
+  const stored = localStorage.getItem(LOCAL_STORAGE_DEMO_USER_KEY);
+  if (stored) {
+    try {
+      callback(JSON.parse(stored));
+    } catch {
+      callback(null);
+    }
+  } else {
+    callback(null);
+  }
+
+  // Return unsubscribe dummy
+  return () => {};
+}

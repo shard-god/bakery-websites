@@ -1,0 +1,92 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =========================================================================
+    // HELPER SECURITY FUNCTIONS
+    // =========================================================================
+
+    // Check if the request is from an authenticated user
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if user exists in the admin_users collection
+    function isAdmin() {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/admin_users/$(request.auth.uid));
+    }
+
+    // Check if user has the 'owner' role
+    function isOwner() {
+      return isAdmin() &&
+        get(/databases/$(database)/documents/admin_users/$(request.auth.uid)).data.role == 'owner';
+    }
+
+    // =========================================================================
+    // ADMIN USERS COLLECTION
+    // No public registration. Only existing owners can manage admin users.
+    // =========================================================================
+    match /admin_users/{userId} {
+      // Admin can read their own profile to verify their role
+      allow read: if isAuthenticated() && (request.auth.uid == userId || isAdmin());
+      // Only the owner can provision or update admin users
+      allow create, update, delete: if isOwner();
+    }
+
+    // =========================================================================
+    // CATEGORIES
+    // Public can read all categories. Only admins can edit.
+    // =========================================================================
+    match /categories/{categoryId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // =========================================================================
+    // PERMANENT PRODUCTS CATALOGUE
+    // Public can only read unarchived and public products.
+    // Admins have full CRUD access.
+    // =========================================================================
+    match /products/{productId} {
+      allow read: if isAdmin() || (
+        resource.data.isPublicCatalogue == true &&
+        resource.data.isArchived == false
+      );
+      allow create, update, delete: if isAdmin();
+    }
+
+    // =========================================================================
+    // DAILY MENUS & DAILY MENU ITEMS
+    // Public can only read menus marked as 'published'.
+    // Hidden items are never visible to the public.
+    // Admins have full access to drafts and scheduled future menus.
+    // =========================================================================
+    match /daily_menus/{menuDate} {
+      allow read: if isAdmin() || resource.data.status == 'published';
+      allow create, update, delete: if isAdmin();
+
+      // Subcollection for menu items
+      match /items/{itemId} {
+        allow read: if isAdmin() || resource.data.status != 'hidden';
+        allow create, update, delete: if isAdmin();
+      }
+    }
+
+    // =========================================================================
+    // SITE SETTINGS & CONTENT
+    // Public can read settings (WhatsApp, Instagram, pickup note, banner).
+    // Only admins can update settings and content.
+    // =========================================================================
+    match /site_settings/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /site_content/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+  }
+}
