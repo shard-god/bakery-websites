@@ -35,6 +35,10 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onLoginSuccess, onBackTo
       if (err instanceof EmailNotVerifiedError || err.name === 'EmailNotVerifiedError') {
         setIsUnverified(true);
         setError(err.message);
+      } else if (err.code === 'auth/invalid-credential' || (err.message && err.message.includes('auth/invalid-credential'))) {
+        setError('Incorrect email or password. If you recently reset your password, please ensure you completed the link in your email and that Email/Password sign-in is enabled in your Firebase Console.');
+      } else if (err.code === 'auth/too-many-requests' || (err.message && err.message.includes('auth/too-many-requests'))) {
+        setError('Access temporarily restricted due to multiple failed login attempts. Please wait a few moments or try again later.');
       } else {
         setError(err.message || 'Invalid email or password. Please try again.');
       }
