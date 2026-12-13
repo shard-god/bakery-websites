@@ -1,4 +1,4 @@
-<<<<<<< HEAD
+
 # UNUSUAL — Unusual Desserts (Chennai, Tamil Nadu)
 
 A complete production-quality website and private admin management system for **UNUSUAL — Unusual Desserts**, a boutique small home bakery based in Chennai, Tamil Nadu, India.
@@ -154,5 +154,4 @@ Your website will be live at `https://unusual-desserts.web.app`!
   - Only authenticated admin users can upload images (restricted to images under 5MB).
 - **Environment Safety**: Service accounts and secret keys are never exposed in frontend code.
 =======
-# bakery-websites
->>>>>>> 269044ca52bc63d64f3bc820886c541cfc876e14
+# bakery-website
