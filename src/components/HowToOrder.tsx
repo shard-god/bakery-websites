@@ -66,7 +66,7 @@ export const HowToOrder: React.FC = () => {
           ))}
         </div>
 
-        {/* Clear Fulfilment & Pickup Reassurance Banner */}
+        {/* Clear Fulfilment & Pickup Information */}
         <div className="mt-12 bg-brand-ivory rounded-3xl p-6 sm:p-8 border editorial-border shadow-soft-sm max-w-4xl mx-auto space-y-4">
           <div className="flex items-start space-x-3.5">
             <div className="w-9 h-9 rounded-full bg-brand-biscuit/20 text-brand-espresso flex items-center justify-center shrink-0 mt-0.5">
@@ -77,7 +77,7 @@ export const HowToOrder: React.FC = () => {
                 Customer Pickup Only in Chennai
               </h4>
               <p className="text-xs sm:text-sm text-brand-espresso/80 leading-relaxed">
-                To guarantee our delicate frostings, crusted breads, and cakes remain in pristine condition, all orders are arranged for <strong>customer pickup only</strong>. The exact pickup location in Chennai is confirmed directly with you on WhatsApp once your baking slot is scheduled.
+                All orders are strictly for <strong>customer pickup only</strong> — customers must collect their orders themselves, as delivery, courier, and shipping are not available. The exact pickup location in Chennai will be shared privately through WhatsApp after your order is confirmed and pickup arrangements are made.
               </p>
             </div>
           </div>
@@ -85,10 +85,10 @@ export const HowToOrder: React.FC = () => {
           <div className="pt-3 border-t border-brand-espresso/5 flex flex-wrap items-center justify-between gap-4 text-xs text-brand-sage">
             <span className="flex items-center space-x-1.5">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-              <span>Orders subject to slot availability</span>
+              <span>Orders subject to bakery confirmation</span>
             </span>
-            <span>24h – 48h advance notice recommended</span>
-            <span>Third-party pickup (Dunzo/Porter) can be coordinated</span>
+            <span>Self-collection only in Chennai</span>
+            <span>No delivery, courier, or shipping</span>
           </div>
         </div>
 

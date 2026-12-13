@@ -21,25 +21,28 @@ export function getKolkataTodayString(): string {
 }
 
 /**
+ * Adds N calendar days to a YYYY-MM-DD date string safely across month/year boundaries.
+ */
+export function addDaysToDateString(dateStr: string, daysOffset: number): string {
+  const [year, month, day] = dateStr.split('-').map(Number);
+  const utcDate = new Date(Date.UTC(year, month - 1, day + daysOffset));
+  return utcDate.toISOString().split('T')[0];
+}
+
+/**
  * Returns a date string offset by N days from today in Asia/Kolkata.
- * (e.g. +1 for tomorrow, +2 for day after tomorrow)
+ * (e.g. +1 for tomorrow, +4 for custom cake minimum pickup date)
  */
 export function getKolkataDateOffset(daysOffset: number): string {
-  const now = new Date();
-  // Get date in Kolkata
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: CHENNAI_TZ,
-    year: 'numeric',
-    month: 'numeric',
-    day: 'numeric',
-  }).formatToParts(now);
+  return addDaysToDateString(getKolkataTodayString(), daysOffset);
+}
 
-  const year = parseInt(parts.find(p => p.type === 'year')?.value || '2026', 10);
-  const month = parseInt(parts.find(p => p.type === 'month')?.value || '1', 10) - 1;
-  const day = parseInt(parts.find(p => p.type === 'day')?.value || '1', 10);
-
-  const kolkataDate = new Date(Date.UTC(year, month, day + daysOffset));
-  return kolkataDate.toISOString().split('T')[0];
+/**
+ * Returns the earliest selectable custom cake pickup date (4 calendar days
+ * after today in Asia/Kolkata).
+ */
+export function getMinCustomCakePickupDate(): string {
+  return getKolkataDateOffset(4);
 }
 
 /**

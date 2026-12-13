@@ -26,28 +26,67 @@ export function getProductEnquiryUrl(productName: string, categoryLabel: string)
 }
 
 /**
- * Generates an enquiry message for custom celebration cakes.
+ * Builds the formatted WhatsApp message text for custom celebration cake enquiries.
  */
-export function getCustomCakeEnquiryUrl(details?: {
+export function buildCustomCakeEnquiryMessage(details?: {
+  occasions?: string[];
   occasion?: string;
+  customOccasion?: string;
   servingSize?: string;
+  customServings?: string;
+  preferredPickupDate?: string;
   targetDate?: string;
   flavorPreference?: string;
   specialRequests?: string;
 }): string {
-  if (!details || (!details.occasion && !details.targetDate && !details.servingSize)) {
-    return createWhatsAppLink(brandConfig.customCakeWhatsappMessage);
+  if (!details) {
+    return brandConfig.customCakeWhatsappMessage;
+  }
+
+  const occasionList = details.occasions && details.occasions.length > 0
+    ? details.occasions
+    : details.occasion
+      ? [details.occasion]
+      : [];
+
+  const pickupDate = details.preferredPickupDate || details.targetDate;
+  const servingsDisplay = details.customServings
+    ? `${details.customServings} servings (approximate)`
+    : details.servingSize
+      ? `${details.servingSize} (approximate)`
+      : undefined;
+
+  if (occasionList.length === 0 && !pickupDate && !servingsDisplay) {
+    return brandConfig.customCakeWhatsappMessage;
   }
 
   const parts = [
-    `Hi UNUSUAL! I'd like to enquire about a *Custom Celebration Cake* for pickup in Chennai:`,
-    details.occasion ? `• Occasion: ${details.occasion}` : null,
-    details.targetDate ? `• Required Date: ${details.targetDate}` : null,
-    details.servingSize ? `• Estimated Servings: ${details.servingSize}` : null,
-    details.flavorPreference ? `• Flavor Preference: ${details.flavorPreference}` : null,
-    details.specialRequests ? `• Notes: ${details.specialRequests}` : null,
+    `Hi UNUSUAL! I'd like to enquire about a *Custom Celebration Cake* for pickup in Chennai (subject to bakery confirmation):`,
+    occasionList.length > 0 ? `• Occasion(s): ${occasionList.join(', ')}` : null,
+    details.customOccasion ? `• Custom Occasion: ${details.customOccasion}` : null,
+    servingsDisplay ? `• Estimated Servings: ${servingsDisplay}` : null,
+    pickupDate ? `• Preferred Pickup Date: ${pickupDate}` : null,
+    details.flavorPreference ? `• Flavor / Design Preference: ${details.flavorPreference}` : null,
+    details.specialRequests ? `• Special Requests / Notes: ${details.specialRequests}` : null,
     `Could you please let me know your availability and recommendations?`
   ].filter(Boolean);
 
-  return createWhatsAppLink(parts.join('\n'));
+  return parts.join('\n');
+}
+
+/**
+ * Generates an enquiry URL for custom celebration cakes.
+ */
+export function getCustomCakeEnquiryUrl(details?: {
+  occasions?: string[];
+  occasion?: string;
+  customOccasion?: string;
+  servingSize?: string;
+  customServings?: string;
+  preferredPickupDate?: string;
+  targetDate?: string;
+  flavorPreference?: string;
+  specialRequests?: string;
+}): string {
+  return createWhatsAppLink(buildCustomCakeEnquiryMessage(details));
 }

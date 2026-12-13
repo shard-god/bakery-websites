@@ -46,6 +46,9 @@ export const Footer: React.FC = () => {
                 <a href="#home" className="hover:text-brand-cream transition-colors">Home</a>
               </li>
               <li>
+                <a href="#todays-menu" className="hover:text-brand-cream transition-colors">Today's Menu</a>
+              </li>
+              <li>
                 <a href="#desserts" className="hover:text-brand-cream transition-colors">Our Desserts</a>
               </li>
               {brandConfig.features.customCakesEnabled && (
@@ -94,10 +97,6 @@ export const Footer: React.FC = () => {
                 <Instagram className="w-4 h-4 text-brand-biscuit" />
                 <span>{brandConfig.instagramHandle}</span>
               </a>
-            </div>
-
-            <div className="text-[11px] text-brand-ivory/50 pt-1">
-              Phone: {brandConfig.displayPhone} (Placeholder)
             </div>
           </div>
 

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { ProductCategory, Product, AdminProfile } from './types/bakery';
+import { ProductCategory, Product, AdminProfile, CategoryInfo } from './types/bakery';
 import { subscribeAdminAuth, signOutAdmin } from './firebase/authService';
+import { fetchCategories } from './firebase/dbService';
 
 // Public Components
 import { Navbar } from './components/Navbar';
@@ -24,6 +25,7 @@ import { AdminLayout, AdminTab } from './admin/AdminLayout';
 import { Dashboard } from './admin/Dashboard';
 import { DailyMenuManager } from './admin/DailyMenuManager';
 import { ProductsManager } from './admin/ProductsManager';
+import { CategoriesManager } from './admin/CategoriesManager';
 import { MenuScheduler } from './admin/MenuScheduler';
 import { ContactSettingsManager } from './admin/ContactSettingsManager';
 import { ContentManager } from './admin/ContentManager';
@@ -39,6 +41,26 @@ export const App: React.FC = () => {
   // Public state
   const [selectedCategory, setSelectedCategory] = useState<ProductCategory | 'all'>('all');
   const [activeModalProduct, setActiveModalProduct] = useState<Product | null>(null);
+  const [categories, setCategories] = useState<CategoryInfo[]>([]);
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
+
+  const loadPublicCategories = async () => {
+    try {
+      setCategoriesLoading(true);
+      const cats = await fetchCategories(false);
+      setCategories(cats);
+    } catch (err) {
+      console.error('Failed to load categories:', err);
+    } finally {
+      setCategoriesLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!isAdminView) {
+      loadPublicCategories();
+    }
+  }, [isAdminView]);
 
   // Subscribe to authentication state
   useEffect(() => {
@@ -107,6 +129,7 @@ export const App: React.FC = () => {
         )}
         {adminTab === 'daily-menu' && <DailyMenuManager />}
         {adminTab === 'products' && <ProductsManager />}
+        {adminTab === 'categories' && <CategoriesManager />}
         {adminTab === 'schedule' && <MenuScheduler onSelectTab={(t) => setAdminTab(t)} />}
         {adminTab === 'contact' && <ContactSettingsManager />}
         {adminTab === 'content' && <ContentManager />}
@@ -127,10 +150,13 @@ export const App: React.FC = () => {
         <TodaysMenu />
         <Introduction />
         <Categories
+          categories={categories}
+          loading={categoriesLoading}
           selectedCategory={selectedCategory}
           onSelectCategory={(cat) => setSelectedCategory(cat)}
         />
         <FeaturedProducts
+          categories={categories}
           selectedCategory={selectedCategory}
           onSelectCategory={(cat) => setSelectedCategory(cat)}
           onOpenProductModal={(product) => setActiveModalProduct(product)}

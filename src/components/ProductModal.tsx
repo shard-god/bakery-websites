@@ -53,14 +53,28 @@ export const ProductModal: React.FC<ProductModalProps> = ({ product, onClose }) 
           <div className="p-6 sm:p-7 flex flex-col justify-between space-y-4">
             <div className="space-y-3">
               <div>
-                <h3 id="modal-title" className="font-display text-2xl font-bold text-brand-dark">
-                  {product.name}
-                </h3>
-                {product.badge && (
-                  <span className="inline-block mt-1 text-[10px] font-medium bg-brand-biscuit/30 text-brand-espresso px-2.5 py-0.5 rounded-full">
-                    {product.badge}
-                  </span>
-                )}
+                <div className="flex items-start justify-between gap-2">
+                  <h3 id="modal-title" className="font-display text-2xl font-bold text-brand-dark">
+                    {product.name}
+                  </h3>
+                  {product.priceInInr !== undefined && product.priceInInr > 0 && (
+                    <span className="font-sans font-bold text-lg text-brand-caramel shrink-0">
+                      ₹{product.priceInInr}
+                    </span>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-2 mt-1">
+                  {product.badge && (
+                    <span className="inline-block text-[10px] font-medium bg-brand-biscuit/30 text-brand-espresso px-2.5 py-0.5 rounded-full">
+                      {product.badge}
+                    </span>
+                  )}
+                  {product.variantSize && (
+                    <span className="inline-block text-[10px] font-medium bg-brand-ivory text-brand-sage px-2.5 py-0.5 rounded-full border editorial-border">
+                      {product.variantSize}
+                    </span>
+                  )}
+                </div>
               </div>
 
               <p className="text-xs sm:text-sm text-brand-espresso/80 leading-relaxed font-normal">

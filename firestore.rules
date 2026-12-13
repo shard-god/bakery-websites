@@ -5,7 +5,7 @@ service cloud.firestore {
 
     // =========================================================================
     // HELPER SECURITY FUNCTIONS
-    // =========================================================================
+    // ================                                                                                     =========================================================
 
     // Check if the request is from an authenticated user
     function isAuthenticated() {
@@ -15,18 +15,20 @@ service cloud.firestore {
     // Check if user is the designated primary owner by verified email token
     function isPrimaryOwner() {
       return isAuthenticated() &&
-        request.auth.token.email == 'sgtoxic28@gmail.com';
+        request.auth.token.email == 'sgtoxic28@gmail.com' &&
+        request.auth.token.email_verified == true;
     }
 
-    // Check if user exists in the admin_users collection
+    // Check if user exists in the admin_users collection with an explicit allowed role
     function isAdmin() {
       return isPrimaryOwner() || (
         isAuthenticated() &&
-        exists(/databases/$(database)/documents/admin_users/$(request.auth.uid))
+        exists(/databases/$(database)/documents/admin_users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/admin_users/$(request.auth.uid)).data.role in ['owner', 'assistant']
       );
     }
 
-    // Check if user has the 'owner' role
+    // Check if user has the 'owner' role in their admin_users profile
     function isOwner() {
       return isPrimaryOwner() || (
         isAdmin() &&
@@ -34,21 +36,28 @@ service cloud.firestore {
       );
     }
 
+    // Validate that the role assigned is strictly either 'owner' or 'assistant'
+    function isValidAdminRole(data) {
+      return data.role in ['owner', 'assistant'];
+    }
+
     // =========================================================================
     // ADMIN USERS COLLECTION
-    // No public registration. Only existing owners can manage admin users.
+    // Only the primary owner can create, update, or delete admin user records.
+    // Assistants are strictly blocked from managing admin accounts or changing roles.
     // =========================================================================
     match /admin_users/{userId} {
-      // Admin can read their own profile to verify their role
-      allow read: if isAuthenticated() && (request.auth.uid == userId || isAdmin());
-      // Only the primary owner or an existing owner can provision admin users
-      allow create, update: if isPrimaryOwner() || isOwner();
-      allow delete: if isOwner();
+      // Admins can read their own profile to verify their role (or primary owner can inspect)
+      allow read: if isAuthenticated() && (request.auth.uid == userId || isPrimaryOwner() || isOwner());
+      
+      // Only the primary owner can create, update, or delete admin accounts
+      allow create, update: if isPrimaryOwner() && isValidAdminRole(request.resource.data);
+      allow delete: if isPrimaryOwner();
     }
 
     // =========================================================================
     // CATEGORIES
-    // Public can read all categories. Only admins can edit.
+    // Public can read all categories. Only authorized admins can modify them.
     // =========================================================================
     match /categories/{categoryId} {
       allow read: if true;
@@ -57,8 +66,8 @@ service cloud.firestore {
 
     // =========================================================================
     // PERMANENT PRODUCTS CATALOGUE
-    // Public can only read unarchived and public products.
-    // Admins have full CRUD access.
+    // Public can only read active and public products.
+    // Authorized admins (owner and assistant) have full CRUD access.
     // =========================================================================
     match /products/{productId} {
       allow read: if isAdmin() || (
@@ -70,9 +79,10 @@ service cloud.firestore {
 
     // =========================================================================
     // DAILY MENUS & DAILY MENU ITEMS
-    // Public can only read menus marked as 'published'.
-    // Hidden items are never visible to the public.
-    // Admins have full access to drafts and scheduled future menus.
+    // Public can read a daily menu only if status == 'published'.
+    // Public can read menu items only if the parent menu is published AND
+    // the item status is not hidden.
+    // Authorized admins (owner and assistant) have full access to drafts and scheduled future menus.
     // =========================================================================
     match /daily_menus/{menuDate} {
       allow read: if isAdmin() || resource.data.status == 'published';
@@ -80,15 +90,20 @@ service cloud.firestore {
 
       // Subcollection for menu items
       match /items/{itemId} {
-        allow read: if isAdmin() || resource.data.status != 'hidden';
+        // Enforces that parent menu MUST be published for public reading
+        allow read: if isAdmin() || (
+          resource.data.status != 'hidden' &&
+          get(/databases/$(database)/documents/daily_menus/$(menuDate)).data.status == 'published'
+        );
         allow create, update, delete: if isAdmin();
       }
     }
 
     // =========================================================================
     // SITE SETTINGS & CONTENT
-    // Public can read settings (WhatsApp, Instagram, pickup note, banner).
-    // Only admins can update settings and content.
+    // Public can read public marketing settings (WhatsApp, phone, pickup guidance, banner).
+    // Sensitive home street addresses or credentials must NEVER be stored here.
+    // Only authorized admins can update settings and content.
     // =========================================================================
     match /site_settings/{docId} {
       allow read: if true;

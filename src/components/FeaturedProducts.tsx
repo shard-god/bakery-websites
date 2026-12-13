@@ -1,24 +1,54 @@
-import React from 'react';
-import { productsData, categoriesData } from '../data/bakeryData';
-import { Product, ProductCategory } from '../types/bakery';
+import React, { useEffect, useState } from 'react';
+import { fetchPublicProducts } from '../firebase/dbService';
+import { CategoryInfo, Product, ProductCategory } from '../types/bakery';
 import { getProductEnquiryUrl } from '../utils/whatsapp';
 import { MessageCircle, Clock, Eye, Sparkles } from 'lucide-react';
 
 interface FeaturedProductsProps {
+  categories: CategoryInfo[];
   selectedCategory: ProductCategory | 'all';
   onSelectCategory: (category: ProductCategory | 'all') => void;
   onOpenProductModal: (product: Product) => void;
 }
 
 export const FeaturedProducts: React.FC<FeaturedProductsProps> = ({
+  categories,
   selectedCategory,
   onSelectCategory,
   onOpenProductModal,
 }) => {
-  // Filter products based on active category
+  const [products, setProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let isMounted = true;
+    async function loadPublicCatalogue() {
+      try {
+        setLoading(true);
+        const data = await fetchPublicProducts();
+        if (isMounted) {
+          setProducts(data);
+        }
+      } catch (err) {
+        console.error('Failed to load public catalogue:', err);
+      } finally {
+        if (isMounted) setLoading(false);
+      }
+    }
+    loadPublicCatalogue();
+    return () => { isMounted = false; };
+  }, []);
+
+  // Filter products based on active category (case-insensitive & trimmed safety)
   const filteredProducts = selectedCategory === 'all'
-    ? productsData
-    : productsData.filter((item) => item.category === selectedCategory);
+    ? products
+    : products.filter(
+        (item) => item.category.trim().toLowerCase() === selectedCategory.trim().toLowerCase()
+      );
+
+  const selectedCategoryObj = selectedCategory === 'all'
+    ? null
+    : categories.find(c => c.id.trim().toLowerCase() === selectedCategory.trim().toLowerCase());
 
   return (
     <section id="desserts" className="py-20 sm:py-28 bg-brand-cream relative">
@@ -36,7 +66,7 @@ export const FeaturedProducts: React.FC<FeaturedProductsProps> = ({
           </h2>
 
           <p className="text-sm sm:text-base text-brand-espresso/80 font-normal leading-relaxed">
-            Every item is baked fresh for your order. Tap any product to inspect details or click <strong className="text-brand-dark">Enquire on WhatsApp</strong> to check availability for your date.
+            Explore our permanent collection of small-batch bakes. Items here are made to order — tap <strong className="text-brand-dark">Order on WhatsApp</strong> to enquire about upcoming availability and pickup dates in Chennai.
           </p>
 
           {/* Interactive Category Filter Pills */}
@@ -49,13 +79,13 @@ export const FeaturedProducts: React.FC<FeaturedProductsProps> = ({
                   : 'bg-brand-ivory text-brand-espresso/80 hover:bg-brand-biscuit/20 border editorial-border'
               }`}
             >
-              All Creations ({productsData.length})
+              All Products ({products.length})
             </button>
-            {categoriesData.map((cat) => (
+            {categories.map((cat) => (
               <button
                 key={cat.id}
                 onClick={() => onSelectCategory(cat.id)}
-                className={`px-5 py-2 rounded-full text-xs sm:text-sm font-medium tracking-wider transition-all duration-300 capitalize ${
+                className={`px-5 py-2 rounded-full text-xs sm:text-sm font-medium tracking-wider transition-all duration-300 ${
                   selectedCategory === cat.id
                     ? 'bg-brand-espresso text-brand-cream shadow-soft-sm'
                     : 'bg-brand-ivory text-brand-espresso/80 hover:bg-brand-biscuit/20 border editorial-border'
@@ -67,7 +97,38 @@ export const FeaturedProducts: React.FC<FeaturedProductsProps> = ({
           </div>
         </div>
 
+        {/* Loading State */}
+        {loading && (
+          <div className="py-12 text-center space-y-3">
+            <div className="w-8 h-8 border-2 border-brand-biscuit border-t-brand-espresso rounded-full animate-spin mx-auto" />
+            <p className="text-xs text-brand-sage uppercase tracking-wider">Loading handcrafted menu...</p>
+          </div>
+        )}
+
+        {/* Empty State */}
+        {!loading && filteredProducts.length === 0 && (
+          <div className="p-10 rounded-3xl bg-brand-ivory border editorial-border text-center max-w-xl mx-auto space-y-4">
+            <p className="font-display text-xl font-bold text-brand-dark">
+              {selectedCategoryObj
+                ? `No creations listed in ${selectedCategoryObj.name} yet`
+                : 'No creations listed in this category yet'}
+            </p>
+            <p className="text-xs sm:text-sm text-brand-espresso/75">
+              Please explore our other collections or enquire on WhatsApp for custom bakes.
+            </p>
+            {selectedCategory !== 'all' && (
+              <button
+                onClick={() => onSelectCategory('all')}
+                className="inline-flex items-center px-5 py-2.5 rounded-full text-xs font-semibold uppercase tracking-wider bg-brand-espresso text-brand-cream hover:bg-brand-dark transition-colors"
+              >
+                View All Products
+              </button>
+            )}
+          </div>
+        )}
+
         {/* Product Cards Grid */}
+        {!loading && filteredProducts.length > 0 && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
           {filteredProducts.map((product) => {
             const enquiryLink = getProductEnquiryUrl(product.name, product.categoryLabel);
@@ -132,7 +193,18 @@ export const FeaturedProducts: React.FC<FeaturedProductsProps> = ({
                       >
                         {product.name}
                       </h3>
+                      {product.priceInInr !== undefined && product.priceInInr > 0 && (
+                        <span className="font-sans font-bold text-base text-brand-caramel shrink-0">
+                          ₹{product.priceInInr}
+                        </span>
+                      )}
                     </div>
+
+                    {product.variantSize && (
+                      <span className="inline-block text-[11px] font-medium text-brand-sage bg-brand-cream px-2 py-0.5 rounded-md border editorial-border">
+                        {product.variantSize}
+                      </span>
+                    )}
 
                     <p className="text-xs sm:text-sm text-brand-espresso/75 leading-relaxed font-normal">
                       {product.shortDescription}
@@ -180,6 +252,7 @@ export const FeaturedProducts: React.FC<FeaturedProductsProps> = ({
             );
           })}
         </div>
+        )}
 
         {/* Editorial Subnote */}
         <div className="mt-14 text-center p-6 rounded-2xl bg-brand-ivory border editorial-border max-w-2xl mx-auto space-y-2">

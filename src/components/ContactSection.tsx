@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { brandConfig, faqs } from '../data/bakeryData';
 import { createWhatsAppLink } from '../utils/whatsapp';
-import { MessageCircle, MapPin, Clock, Phone, Copy, Check, ChevronDown, ChevronUp, Instagram, Heart } from 'lucide-react';
+import { MessageCircle, MapPin, Clock, Phone, Copy, Check, ChevronDown, ChevronUp, Instagram } from 'lucide-react';
 
 export const ContactSection: React.FC = () => {
   const [copied, setCopied] = useState(false);
@@ -126,7 +126,7 @@ export const ContactSection: React.FC = () => {
                       rel="noopener noreferrer"
                       className="text-brand-caramel hover:underline"
                     >
-                      {brandConfig.instagramHandle} (Instagram placeholder)
+                      {brandConfig.instagramHandle}
                     </a>
                   </div>
                 </div>
@@ -174,14 +174,6 @@ export const ContactSection: React.FC = () => {
                   </div>
                 );
               })}
-            </div>
-
-            {/* Note on Customizing in bakeryData.ts */}
-            <div className="p-4 rounded-2xl bg-brand-cream/60 border border-dashed border-brand-biscuit text-xs text-brand-sage flex items-center space-x-2">
-              <Heart className="w-4 h-4 text-brand-caramel shrink-0" />
-              <span>
-                Bakery phone number, location, and FAQ answers can be updated in <code>src/data/bakeryData.ts</code>.
-              </span>
             </div>
 
           </div>

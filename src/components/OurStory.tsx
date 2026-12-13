@@ -1,6 +1,5 @@
 import React from 'react';
 import { storyContent } from '../data/bakeryData';
-import { Heart, Edit3 } from 'lucide-react';
 
 export const OurStory: React.FC = () => {
   return (
@@ -24,23 +23,8 @@ export const OurStory: React.FC = () => {
                     className="w-full h-full object-cover transform hover:scale-105 transition-transform duration-700"
                     loading="lazy"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-brand-dark/40 via-transparent to-transparent pointer-events-none" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-brand-dark/30 via-transparent to-transparent pointer-events-none" />
                 </div>
-
-                {/* Founder Placeholder Badge */}
-                <div className="mt-4 p-3 bg-brand-ivory/80 rounded-xl border border-brand-espresso/5 flex items-center justify-between text-xs text-brand-sage">
-                  <div className="flex items-center space-x-2">
-                    <Heart className="w-4 h-4 text-brand-caramel" />
-                    <span className="font-medium text-brand-espresso">{storyContent.authorTitle}</span>
-                  </div>
-                  <span className="text-[11px] italic">Home Studio, Chennai</span>
-                </div>
-              </div>
-
-              {/* Developer / Owner Tip Label */}
-              <div className="mt-3 flex items-center justify-center space-x-1.5 text-[11px] text-brand-sage/80 bg-brand-cream/80 py-1.5 px-3 rounded-full border border-dashed border-brand-biscuit">
-                <Edit3 className="w-3 h-3 text-brand-caramel shrink-0" />
-                <span>Replace with your real photo in <code>src/data/bakeryData.ts</code></span>
               </div>
 
             </div>
@@ -76,11 +60,6 @@ export const OurStory: React.FC = () => {
               <p className="text-xs text-brand-sage font-medium tracking-wider uppercase">
                 — {storyContent.authorTitle} • UNUSUAL Desserts
               </p>
-            </div>
-
-            {/* Editable Content Callout for Owner */}
-            <div className="text-xs text-brand-espresso/60 bg-brand-cream/60 p-3 rounded-xl border border-brand-biscuit/30">
-              ✍️ <span className="font-medium text-brand-dark">Owner Note:</span> {storyContent.authorPlaceholderNote}
             </div>
 
           </div>

@@ -12,10 +12,11 @@ import {
   ExternalLink,
   Menu,
   X,
-  ShieldCheck
+  ShieldCheck,
+  Tags
 } from 'lucide-react';
 
-export type AdminTab = 'dashboard' | 'daily-menu' | 'products' | 'schedule' | 'contact' | 'content';
+export type AdminTab = 'dashboard' | 'daily-menu' | 'products' | 'categories' | 'schedule' | 'contact' | 'content';
 
 interface AdminLayoutProps {
   currentProfile: AdminProfile;
@@ -41,6 +42,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'daily-menu', label: "Today's Daily Menu", icon: UtensilsCrossed, highlight: true },
     { id: 'products', label: 'Products Catalogue', icon: Package },
+    { id: 'categories', label: 'Categories', icon: Tags },
     { id: 'schedule', label: 'Menu Schedule', icon: CalendarDays },
     { id: 'contact', label: 'Contact & Pickup', icon: PhoneCall },
     { id: 'content', label: 'Website Content', icon: FileText },

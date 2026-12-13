@@ -22,15 +22,15 @@ export const brandConfig: BrandConfig = {
   locationCity: 'Chennai',
   locationState: 'Tamil Nadu',
   locationCountry: 'India',
-  locationPickupNote: 'Boutique Home Studio, Chennai (Exact pickup address provided upon order confirmation)',
+  locationPickupNote: 'Customer pickup only in Chennai. Delivery and courier services are not available. The exact pickup location will be shared privately through WhatsApp after your order is confirmed and pickup arrangements are made.',
   
   // WhatsApp phone number in international format without the "+" sign
   // EDIT HERE: Replace with your actual WhatsApp business number
-  whatsappNumber: '919876543210',
-  displayPhone: '+91 98765 43210',
+  whatsappNumber: '919363198323',
+  displayPhone: '+91 93631 98323',
   
-  instagramHandle: '@unusualdesserts',
-  instagramUrl: 'https://instagram.com/unusualdesserts',
+  instagramHandle: '@unusual_deserts',
+  instagramUrl: 'https://www.instagram.com/unusual_deserts/',
   emailPlaceholder: 'hello@unusualdesserts.com', // Optional contact note
 
   defaultWhatsappMessage: "Hi UNUSUAL! I'd like to enquire about your desserts. Could you please share the available menu and pickup dates?",
@@ -308,19 +308,35 @@ export const whyChooseValues = [
 
 export const faqs = [
   {
-    question: 'How much advance notice do I need to give?',
-    answer: 'Because all desserts are baked fresh to order in small batches, we recommend 24 to 48 hours notice for cookies, brownies, cupcakes, and breads, and at least 3 to 5 days for customized celebration cakes.'
-  },
-  {
-    question: 'Do you offer home delivery in Chennai?',
-    answer: 'UNUSUAL is strictly customer pickup only. Once your order and pickup slot are confirmed, we share our exact pickup location in Chennai. Customers are welcome to arrange their own pickup or book a doorstep courier service (such as Dunzo / Porter / Swiggy Genie) at their own coordination.'
-  },
-  {
     question: 'How do I place an order?',
-    answer: 'Simply tap any of the "Order on WhatsApp" or "Enquire" buttons across the site! A pre-filled WhatsApp message will open on your phone or web browser, connecting you directly with our bakery.'
+    answer: 'Simply tap any of the "Order on WhatsApp" or "Enquire" buttons on the website. A pre-filled WhatsApp message will open so you can connect directly with us to check availability and arrange your order.'
   },
   {
-    question: 'Can I request a custom celebration cake design?',
-    answer: 'Yes! We love crafting bespoke cakes for birthdays, anniversaries, and special moments. Enquire with your desired date, estimated guests, and aesthetic preferences via WhatsApp to discuss availability.'
+    question: 'Do you accept custom cake orders?',
+    answer: 'Custom celebration cake enquiries are welcome when the custom cakes offering is open. You can use the Custom Celebration Cakes enquiry form on the website to share your occasion, estimated servings, preferred pickup date, and ideas via WhatsApp.'
+  },
+  {
+    question: 'How many days in advance should I order a custom cake?',
+    answer: 'Custom cake orders require at least 4 calendar days\' advance notice. All requested dates are subject to bakery confirmation.'
+  },
+  {
+    question: 'Is delivery available?',
+    answer: 'No. UNUSUAL is strictly customer pickup only in Chennai. Delivery, courier, and shipping services are not available.'
+  },
+  {
+    question: 'Where can I collect my order?',
+    answer: 'All orders are collected in Chennai. For privacy, the exact pickup location is shared privately through WhatsApp after your order is confirmed and pickup arrangements are made.'
+  },
+  {
+    question: 'How can I check today\'s available desserts?',
+    answer: 'You can check the Today\'s Daily Menu section on the website or message us directly on WhatsApp to confirm what is currently available.'
+  },
+  {
+    question: 'Can I request a specific cake design?',
+    answer: 'You can share your design ideas, flavour preferences, and notes in the Custom Celebration Cakes enquiry form or directly on WhatsApp. Design feasibility and final details are confirmed directly with the baker.'
+  },
+  {
+    question: 'When is my order confirmed?',
+    answer: 'Sending a WhatsApp enquiry does not automatically confirm an order. All orders are subject to bakery confirmation, and your order is confirmed only after we review availability and confirm it with you directly on WhatsApp.'
   }
 ];

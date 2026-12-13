@@ -1,23 +1,37 @@
 import React, { useEffect, useState } from 'react';
-import { Product, ProductCategory } from '../types/bakery';
-import { fetchAllProductsForAdmin, saveProduct, archiveProduct } from '../firebase/dbService';
+import { Product, ProductCategory, CategoryInfo } from '../types/bakery';
+import {
+  fetchAllProductsForAdmin,
+  saveProduct,
+  archiveProduct,
+  fetchCategories,
+  ensureDefaultCategoriesInFirestore
+} from '../firebase/dbService';
 import { uploadDessertImage } from '../firebase/storageService';
-import { categoriesData } from '../data/bakeryData';
+import { isFirebaseConfigured } from '../firebase/config';
 import {
   Package,
   Plus,
   Search,
   Edit,
   Trash2,
+  RotateCcw,
   Upload,
   X,
   Eye,
-  EyeOff
+  EyeOff,
+  AlertCircle,
+  CheckCircle2
 } from 'lucide-react';
 
 export const ProductsManager: React.FC = () => {
   const [products, setProducts] = useState<Product[]>([]);
-  const [, setLoading] = useState(true);
+  const [categories, setCategories] = useState<CategoryInfo[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [errorNotice, setErrorNotice] = useState<string | null>(null);
+  const [modalError, setModalError] = useState<string | null>(null);
+  const [successNotice, setSuccessNotice] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [modalOpen, setModalOpen] = useState(false);
@@ -27,10 +41,19 @@ export const ProductsManager: React.FC = () => {
   const loadProducts = async () => {
     try {
       setLoading(true);
-      const data = await fetchAllProductsForAdmin();
+      setErrorNotice(null);
+      if (isFirebaseConfigured()) {
+        await ensureDefaultCategoriesInFirestore();
+      }
+      const [data, cats] = await Promise.all([
+        fetchAllProductsForAdmin(),
+        fetchCategories(false)
+      ]);
       setProducts(data);
-    } catch (err) {
+      setCategories(cats);
+    } catch (err: any) {
       console.error('Error loading products:', err);
+      setErrorNotice(err.message || 'Failed to load products from database.');
     } finally {
       setLoading(false);
     }
@@ -41,14 +64,16 @@ export const ProductsManager: React.FC = () => {
   }, []);
 
   const handleOpenAddModal = () => {
+    setModalError(null);
+    const defaultCat = categories[0];
     setEditingProduct({
-      category: 'cakes',
-      categoryLabel: 'Cake',
+      category: defaultCat?.id || 'cakes',
+      categoryLabel: defaultCat?.name || 'Cakes',
       name: '',
       shortDescription: '',
       detailedDescription: '',
-      priceInInr: 450,
-      variantSize: '1 kg',
+      priceInInr: undefined,
+      variantSize: '',
       isPublicCatalogue: true,
       isArchived: false,
       leadTimeHours: 24,
@@ -60,6 +85,7 @@ export const ProductsManager: React.FC = () => {
   };
 
   const handleOpenEditModal = (p: Product) => {
+    setModalError(null);
     setEditingProduct({ ...p });
     setModalOpen(true);
   };
@@ -70,14 +96,15 @@ export const ProductsManager: React.FC = () => {
 
     try {
       setUploadingImage(true);
+      setModalError(null);
       const res = await uploadDessertImage(file);
-      setEditingProduct({
-        ...editingProduct,
+      setEditingProduct(prev => prev ? ({
+        ...prev,
         image: res.url,
-        imageAlt: editingProduct.name || file.name
-      });
+        imageAlt: prev.name || file.name
+      }) : null);
     } catch (err: any) {
-      alert(err.message || 'Image upload failed');
+      setModalError(err.message || 'Image upload failed');
     } finally {
       setUploadingImage(false);
     }
@@ -85,22 +112,37 @@ export const ProductsManager: React.FC = () => {
 
   const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editingProduct || !editingProduct.name) return;
+    if (!editingProduct || !editingProduct.name?.trim() || saving || uploadingImage) return;
 
     try {
-      await saveProduct(editingProduct as any);
+      setSaving(true);
+      setModalError(null);
+      const saved = await saveProduct(editingProduct as Product & { name: string; category: ProductCategory });
       setModalOpen(false);
       setEditingProduct(null);
+      setSuccessNotice(`✓ "${saved.name}" saved to catalogue.`);
+      setTimeout(() => setSuccessNotice(null), 3500);
       await loadProducts();
     } catch (err: any) {
-      alert(`Save failed: ${err.message}`);
+      console.error('Save product failed:', err);
+      setModalError(err.message || 'Failed to save product. Please check permissions and try again.');
+    } finally {
+      setSaving(false);
     }
   };
 
-  const handleArchive = async (id: string) => {
-    if (confirm('Archive this product? It will be hidden from the active catalogue.')) {
-      await archiveProduct(id);
-      await loadProducts();
+  const handleArchive = async (id: string, archive = true) => {
+    const message = archive
+      ? 'Archive this product? It will be hidden from the active catalogue.'
+      : 'Restore this product to the active catalogue?';
+    if (confirm(message)) {
+      try {
+        setErrorNotice(null);
+        await archiveProduct(id, archive);
+        await loadProducts();
+      } catch (err: any) {
+        setErrorNotice(err.message || 'Failed to update product archive status.');
+      }
     }
   };
 
@@ -161,7 +203,7 @@ export const ProductsManager: React.FC = () => {
             >
               All
             </button>
-            {categoriesData.map(c => (
+            {categories.map(c => (
               <button
                 key={c.id}
                 onClick={() => setCategoryFilter(c.id)}
@@ -174,90 +216,131 @@ export const ProductsManager: React.FC = () => {
             ))}
           </div>
         </div>
+
+        {/* Status / Error Notices */}
+        {errorNotice && (
+          <div className="p-3.5 bg-red-50 border border-red-200 text-xs font-semibold text-red-800 rounded-xl flex items-center space-x-2">
+            <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+            <span>{errorNotice}</span>
+          </div>
+        )}
+
+        {successNotice && (
+          <div className="p-3.5 bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-800 rounded-xl flex items-center space-x-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{successNotice}</span>
+          </div>
+        )}
       </div>
+
+      {/* Loading State */}
+      {loading && (
+        <div className="py-12 text-center space-y-3 bg-brand-cream rounded-3xl border editorial-border">
+          <div className="w-7 h-7 border-2 border-brand-biscuit border-t-brand-espresso rounded-full animate-spin mx-auto" />
+          <p className="text-xs text-brand-sage uppercase tracking-wider">Loading catalogue...</p>
+        </div>
+      )}
+
+      {/* Empty State */}
+      {!loading && filteredProducts.length === 0 && (
+        <div className="py-12 px-6 text-center bg-brand-cream rounded-3xl border editorial-border space-y-3">
+          <p className="text-sm font-medium text-brand-dark">No products found in this view.</p>
+          <p className="text-xs text-brand-sage">Add your first product to build your permanent bakery catalogue.</p>
+        </div>
+      )}
 
       {/* Products Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {filteredProducts.map((product) => (
-          <div
-            key={product.id}
-            className={`bg-brand-cream rounded-3xl p-5 border editorial-border shadow-soft-sm flex flex-col justify-between space-y-4 ${
-              product.isArchived ? 'opacity-60 bg-gray-50' : ''
-            }`}
-          >
-            <div className="space-y-3">
-              <div className="relative aspect-[4/3] rounded-2xl overflow-hidden bg-brand-biscuit/20">
-                <img
-                  src={product.image}
-                  alt={product.name}
-                  className="w-full h-full object-cover"
-                />
-                <div className="absolute top-2 left-2">
-                  <span className="text-[10px] font-semibold uppercase tracking-wider bg-brand-cream/90 text-brand-dark px-2.5 py-0.5 rounded-md">
-                    {product.categoryLabel}
-                  </span>
-                </div>
-                {product.isArchived && (
-                  <div className="absolute top-2 right-2 bg-red-800 text-white text-[10px] font-bold px-2 py-0.5 rounded-md uppercase">
-                    Archived
-                  </div>
-                )}
-              </div>
-
-              <div>
-                <div className="flex items-start justify-between gap-2">
-                  <h3 className="font-display text-lg font-bold text-brand-dark">
-                    {product.name}
-                  </h3>
-                  {product.priceInInr && (
-                    <span className="text-sm font-bold text-brand-caramel shrink-0">
-                      ₹{product.priceInInr}
+      {!loading && filteredProducts.length > 0 && (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {filteredProducts.map((product) => (
+            <div
+              key={product.id}
+              className={`bg-brand-cream rounded-3xl p-5 border editorial-border shadow-soft-sm flex flex-col justify-between space-y-4 ${
+                product.isArchived ? 'opacity-60 bg-gray-50' : ''
+              }`}
+            >
+              <div className="space-y-3">
+                <div className="relative aspect-[4/3] rounded-2xl overflow-hidden bg-brand-biscuit/20">
+                  <img
+                    src={product.image}
+                    alt={product.name}
+                    className="w-full h-full object-cover"
+                  />
+                  <div className="absolute top-2 left-2">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider bg-brand-cream/90 text-brand-dark px-2.5 py-0.5 rounded-md">
+                      {product.categoryLabel}
                     </span>
+                  </div>
+                  {product.isArchived && (
+                    <div className="absolute top-2 right-2 bg-red-800 text-white text-[10px] font-bold px-2 py-0.5 rounded-md uppercase">
+                      Archived
+                    </div>
                   )}
                 </div>
-                <p className="text-xs text-brand-espresso/70 mt-1 line-clamp-2">
-                  {product.shortDescription}
-                </p>
+
+                <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <h3 className="font-display text-lg font-bold text-brand-dark">
+                      {product.name}
+                    </h3>
+                    {product.priceInInr !== undefined && product.priceInInr > 0 && (
+                      <span className="text-sm font-bold text-brand-caramel shrink-0">
+                        ₹{product.priceInInr}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-brand-espresso/70 mt-1 line-clamp-2">
+                    {product.shortDescription}
+                  </p>
+                </div>
               </div>
-            </div>
 
-            <div className="pt-3 border-t editorial-border flex items-center justify-between text-xs">
-              <span className="text-[11px] text-brand-sage flex items-center space-x-1">
-                {product.isPublicCatalogue ? (
-                  <>
-                    <Eye className="w-3.5 h-3.5 text-emerald-600" />
-                    <span>In Catalogue</span>
-                  </>
-                ) : (
-                  <>
-                    <EyeOff className="w-3.5 h-3.5 text-gray-500" />
-                    <span>Daily Menu Only</span>
-                  </>
-                )}
-              </span>
+              <div className="pt-3 border-t editorial-border flex items-center justify-between text-xs">
+                <span className="text-[11px] text-brand-sage flex items-center space-x-1">
+                  {product.isPublicCatalogue ? (
+                    <>
+                      <Eye className="w-3.5 h-3.5 text-emerald-600" />
+                      <span>In Catalogue</span>
+                    </>
+                  ) : (
+                    <>
+                      <EyeOff className="w-3.5 h-3.5 text-gray-500" />
+                      <span>Daily Menu Only</span>
+                    </>
+                  )}
+                </span>
 
-              <div className="flex items-center space-x-2">
-                <button
-                  onClick={() => handleOpenEditModal(product)}
-                  className="p-1.5 rounded-lg text-brand-dark hover:bg-brand-biscuit/20"
-                  title="Edit product"
-                >
-                  <Edit className="w-4 h-4" />
-                </button>
-                {!product.isArchived && (
+                <div className="flex items-center space-x-2">
                   <button
-                    onClick={() => handleArchive(product.id)}
-                    className="p-1.5 rounded-lg text-red-600 hover:bg-red-50"
-                    title="Archive product"
+                    onClick={() => handleOpenEditModal(product)}
+                    className="p-1.5 rounded-lg text-brand-dark hover:bg-brand-biscuit/20"
+                    title="Edit product"
                   >
-                    <Trash2 className="w-4 h-4" />
+                    <Edit className="w-4 h-4" />
                   </button>
-                )}
+                  {!product.isArchived ? (
+                    <button
+                      onClick={() => handleArchive(product.id, true)}
+                      className="p-1.5 rounded-lg text-red-600 hover:bg-red-50"
+                      title="Archive product"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => handleArchive(product.id, false)}
+                      className="p-1.5 rounded-lg text-emerald-700 hover:bg-emerald-50"
+                      title="Restore product"
+                    >
+                      <RotateCcw className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
 
       {/* Edit / Add Product Modal */}
       {modalOpen && editingProduct && (
@@ -272,6 +355,13 @@ export const ProductsManager: React.FC = () => {
                 <X className="w-5 h-5" />
               </button>
             </div>
+
+            {modalError && (
+              <div className="p-3 bg-red-50 border border-red-200 text-xs font-semibold text-red-800 rounded-xl flex items-center space-x-2">
+                <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+                <span>{modalError}</span>
+              </div>
+            )}
 
             <form onSubmit={handleSaveProduct} className="space-y-4 text-xs">
               
@@ -296,17 +386,26 @@ export const ProductsManager: React.FC = () => {
                     Category *
                   </label>
                   <select
-                    value={editingProduct.category || 'cakes'}
-                    onChange={(e) => setEditingProduct({
-                      ...editingProduct,
-                      category: e.target.value as ProductCategory,
-                      categoryLabel: e.target.value.toUpperCase()
-                    })}
+                    value={editingProduct.category || categories[0]?.id || 'cakes'}
+                    onChange={(e) => {
+                      const catId = e.target.value as ProductCategory;
+                      const catName = categories.find(c => c.id === catId)?.name || catId;
+                      setEditingProduct({
+                        ...editingProduct,
+                        category: catId,
+                        categoryLabel: catName
+                      });
+                    }}
                     className="w-full bg-brand-ivory border editorial-border rounded-xl px-3 py-2 text-brand-dark font-medium capitalize"
                   >
-                    {categoriesData.map(c => (
+                    {categories.map(c => (
                       <option key={c.id} value={c.id}>{c.name}</option>
                     ))}
+                    {editingProduct.category && !categories.some(c => c.id === editingProduct.category) && (
+                      <option value={editingProduct.category}>
+                        {editingProduct.categoryLabel || editingProduct.category}
+                      </option>
+                    )}
                   </select>
                 </div>
               </div>
@@ -319,8 +418,15 @@ export const ProductsManager: React.FC = () => {
                   </label>
                   <input
                     type="number"
-                    value={editingProduct.priceInInr || ''}
-                    onChange={(e) => setEditingProduct({ ...editingProduct, priceInInr: Number(e.target.value) })}
+                    min="0"
+                    value={editingProduct.priceInInr ?? ''}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setEditingProduct({
+                        ...editingProduct,
+                        priceInInr: val === '' ? undefined : Number(val)
+                      });
+                    }}
                     placeholder="e.g. 450"
                     className="w-full bg-brand-ivory border editorial-border rounded-xl px-3 py-2 text-brand-dark font-bold text-brand-caramel"
                   />
@@ -389,6 +495,7 @@ export const ProductsManager: React.FC = () => {
                       accept="image/*"
                       onChange={handleImageFileChange}
                       className="hidden"
+                      disabled={uploadingImage || saving}
                     />
                   </label>
                 </div>
@@ -399,7 +506,7 @@ export const ProductsManager: React.FC = () => {
                 <input
                   type="checkbox"
                   id="catalogue-toggle"
-                  checked={editingProduct.isPublicCatalogue}
+                  checked={editingProduct.isPublicCatalogue !== false}
                   onChange={(e) => setEditingProduct({ ...editingProduct, isPublicCatalogue: e.target.checked })}
                   className="rounded text-brand-espresso"
                 />
@@ -413,15 +520,17 @@ export const ProductsManager: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="px-5 py-2.5 rounded-full text-xs font-semibold bg-brand-ivory border editorial-border text-brand-dark"
+                  disabled={saving}
+                  className="px-5 py-2.5 rounded-full text-xs font-semibold bg-brand-ivory border editorial-border text-brand-dark disabled:opacity-50"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-6 py-2.5 rounded-full text-xs font-semibold uppercase tracking-wider bg-brand-espresso text-brand-cream hover:bg-brand-dark"
+                  disabled={saving || uploadingImage}
+                  className="px-6 py-2.5 rounded-full text-xs font-semibold uppercase tracking-wider bg-brand-espresso text-brand-cream hover:bg-brand-dark disabled:opacity-50"
                 >
-                  Save Product
+                  {saving ? 'Saving...' : 'Save Product'}
                 </button>
               </div>
 

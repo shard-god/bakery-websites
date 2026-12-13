@@ -1,4 +1,4 @@
-export type ProductCategory = 'cakes' | 'cookies' | 'brownies' | 'cupcakes' | 'breads';
+export type ProductCategory = string;
 
 export type MenuItemStatus = 'available' | 'sold_out' | 'hidden';
 
@@ -47,7 +47,7 @@ export interface DailyMenuItem {
   variantSize?: string;
   status: MenuItemStatus;     // 'available' | 'sold_out' | 'hidden'
   quantityNote?: string;      // Optional baker note (e.g. "Batch of 10 available")
-  displayOrder: number;
+  displayOrder?: number;
   image: string;
   imageAlt: string;
 }
@@ -64,14 +64,18 @@ export interface DailyMenu {
 }
 
 export interface CategoryInfo {
-  id: ProductCategory;
+  id: string;
   name: string;
+  slug?: string;
   tagline: string;
   description: string;
   image: string;
   imageAlt: string;
   itemCountHint: string;
   displayOrder?: number;
+  isArchived?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface BrandConfig {

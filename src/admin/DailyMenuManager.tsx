@@ -11,6 +11,7 @@ import {
   Sparkles,
   Save,
   CheckCircle2,
+  AlertCircle,
   X
 } from 'lucide-react';
 
@@ -18,9 +19,10 @@ export const DailyMenuManager: React.FC = () => {
   const [selectedDate, setSelectedDate] = useState<string>(getKolkataTodayString());
   const [menu, setMenu] = useState<DailyMenu | null>(null);
   const [allProducts, setAllProducts] = useState<Product[]>([]);
-  const [, setLoading] = useState(true);
+  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [errorNotice, setErrorNotice] = useState<string | null>(null);
   const [catalogModalOpen, setCatalogModalOpen] = useState(false);
 
   const todayStr = getKolkataTodayString();
@@ -30,6 +32,7 @@ export const DailyMenuManager: React.FC = () => {
   const loadData = async (dateStr: string) => {
     try {
       setLoading(true);
+      setErrorNotice(null);
       const [existingMenu, prods] = await Promise.all([
         fetchDailyMenuForAdmin(dateStr),
         fetchAllProductsForAdmin()
@@ -52,8 +55,9 @@ export const DailyMenuManager: React.FC = () => {
           updatedAt: new Date().toISOString()
         });
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error('Error loading daily menu:', err);
+      setErrorNotice(err.message || 'Failed to load daily menu data.');
     } finally {
       setLoading(false);
     }
@@ -96,10 +100,12 @@ export const DailyMenuManager: React.FC = () => {
     setCatalogModalOpen(false);
   };
 
-  // Remove item
+  // Remove item and re-index displayOrder
   const handleRemoveItem = (index: number) => {
     if (!menu) return;
-    const updated = menu.items.filter((_, i) => i !== index);
+    const updated = menu.items
+      .filter((_, i) => i !== index)
+      .map((it, i) => ({ ...it, displayOrder: i }));
     setMenu({ ...menu, items: updated });
   };
 
@@ -115,8 +121,8 @@ export const DailyMenuManager: React.FC = () => {
     newItems[targetIdx] = temp;
 
     // update displayOrder
-    newItems.forEach((it, i) => it.displayOrder = i);
-    setMenu({ ...menu, items: newItems });
+    const reindexed = newItems.map((it, i) => ({ ...it, displayOrder: i }));
+    setMenu({ ...menu, items: reindexed });
   };
 
   // Update item field
@@ -129,9 +135,10 @@ export const DailyMenuManager: React.FC = () => {
 
   // Save / Publish
   const handleSave = async (publish: boolean) => {
-    if (!menu) return;
+    if (!menu || saving) return;
     setSaving(true);
     setSavedNotice(null);
+    setErrorNotice(null);
 
     const menuToSave: DailyMenu = {
       ...menu,
@@ -140,12 +147,13 @@ export const DailyMenuManager: React.FC = () => {
     };
 
     try {
-      await saveDailyMenu(menuToSave);
-      setMenu(menuToSave);
+      const saved = await saveDailyMenu(menuToSave);
+      setMenu(saved);
       setSavedNotice(publish ? '✓ Menu published live to public website!' : '✓ Menu saved as draft.');
       setTimeout(() => setSavedNotice(null), 3500);
     } catch (err: any) {
-      alert(`Save failed: ${err.message || 'Check connection.'}`);
+      console.error('Save daily menu failed:', err);
+      setErrorNotice(err.message || 'Save failed. Please check your Firebase connection and permissions.');
     } finally {
       setSaving(false);
     }
@@ -229,9 +237,26 @@ export const DailyMenuManager: React.FC = () => {
             <span>{savedNotice}</span>
           </div>
         )}
+
+        {/* Error notice */}
+        {errorNotice && (
+          <div className="p-3 bg-red-50 border border-red-200 text-xs font-semibold text-red-800 rounded-xl flex items-center space-x-2">
+            <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+            <span>{errorNotice}</span>
+          </div>
+        )}
       </div>
 
+      {/* Loading State */}
+      {loading && (
+        <div className="py-12 text-center space-y-3 bg-brand-cream rounded-3xl border editorial-border">
+          <div className="w-7 h-7 border-2 border-brand-biscuit border-t-brand-espresso rounded-full animate-spin mx-auto" />
+          <p className="text-xs text-brand-sage uppercase tracking-wider">Loading menu for {formatKolkataDisplayDate(selectedDate)}...</p>
+        </div>
+      )}
+
       {/* Menu Items List */}
+      {!loading && (
       <div className="bg-brand-cream rounded-3xl p-6 sm:p-8 border editorial-border shadow-soft-sm space-y-6">
         <div className="flex items-center justify-between pb-4 border-b editorial-border">
           <div>
@@ -283,8 +308,12 @@ export const DailyMenuManager: React.FC = () => {
                         <span className="font-medium text-brand-dark">Price (₹):</span>
                         <input
                           type="number"
-                          value={item.priceInInr || ''}
-                          onChange={(e) => handleItemFieldChange(index, 'priceInInr', Number(e.target.value))}
+                          min="0"
+                          value={item.priceInInr ?? ''}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            handleItemFieldChange(index, 'priceInInr', val === '' ? undefined : Number(val));
+                          }}
                           placeholder="e.g. 450"
                           className="w-20 bg-brand-cream border editorial-border rounded-lg px-2 py-1 text-xs font-semibold text-brand-caramel"
                         />
@@ -392,7 +421,7 @@ export const DailyMenuManager: React.FC = () => {
             disabled={saving}
             className="w-full sm:w-auto px-6 py-3 rounded-full text-xs font-semibold uppercase tracking-wider bg-brand-ivory hover:bg-white text-brand-dark border editorial-border transition-colors disabled:opacity-50"
           >
-            Save as Draft
+            {saving ? 'Saving...' : 'Save as Draft'}
           </button>
 
           <button
@@ -401,11 +430,12 @@ export const DailyMenuManager: React.FC = () => {
             className="w-full sm:w-auto inline-flex items-center justify-center space-x-2 bg-emerald-700 hover:bg-emerald-800 text-white px-8 py-3 rounded-full text-xs font-semibold uppercase tracking-wider shadow-soft-sm transition-all disabled:opacity-50"
           >
             <Save className="w-4 h-4" />
-            <span>Publish Live to Website</span>
+            <span>{saving ? 'Publishing...' : 'Publish Live to Website'}</span>
           </button>
         </div>
 
       </div>
+      )}
 
       {/* Catalogue Selection Modal */}
       {catalogModalOpen && (

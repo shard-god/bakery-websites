@@ -1,6 +1,6 @@
 import { doc, setDoc } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from './config';
-import { productsData, brandConfig } from '../data/bakeryData';
+import { productsData, categoriesData, brandConfig } from '../data/bakeryData';
 import { Product } from '../types/bakery';
 import { getKolkataTodayString } from '../utils/dateUtils';
 
@@ -30,6 +30,19 @@ export async function seedInitialFirestoreData(ownerUid: string, ownerEmail: str
 
     // 2. Seed initial Brand Settings
     await setDoc(doc(db, 'site_settings', 'general'), brandConfig, { merge: true });
+
+    // 2b. Seed initial Categories (deterministic IDs prevent duplicates)
+    for (let cIdx = 0; cIdx < categoriesData.length; cIdx++) {
+      const c = categoriesData[cIdx];
+      await setDoc(doc(db, 'categories', c.id), {
+        ...c,
+        slug: c.id,
+        displayOrder: cIdx,
+        isArchived: false,
+        createdAt: now,
+        updatedAt: now,
+      }, { merge: true });
+    }
 
     // 3. Seed Products Catalogue
     for (let i = 0; i < productsData.length; i++) {
